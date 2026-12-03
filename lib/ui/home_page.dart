@@ -7,6 +7,7 @@ import '../reminder_controller.dart';
 import 'history_page.dart';
 import 'settings_page.dart';
 import 'setup_page.dart';
+import 'welcome_page.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key, required this.controller});
@@ -20,6 +21,7 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   late final Timer _clock;
   bool _setupNeeded = false;
+  bool _welcomeOpen = false;
 
   @override
   void initState() {
@@ -30,6 +32,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     );
     WidgetsBinding.instance.addObserver(this);
     _checkSetup();
+    widget.controller.mac?.setShowWelcomeHandler(_openWelcome);
+    if (widget.controller.shouldShowWelcome) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _openWelcome());
+    }
   }
 
   @override
@@ -51,6 +57,19 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (android == null) return;
     final needed = !(await android.permissions()).allGranted;
     if (mounted) setState(() => _setupNeeded = needed);
+  }
+
+  Future<void> _openWelcome() async {
+    if (_welcomeOpen || !mounted) return;
+    _welcomeOpen = true;
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => WelcomePage(controller: widget.controller),
+      ),
+    );
+    _welcomeOpen = false;
   }
 
   void _openSetup() {

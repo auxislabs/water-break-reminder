@@ -5,6 +5,8 @@ import ServiceManagement
 class MainFlutterWindow: NSWindow {
   let overlay = BreakOverlay()
   private(set) var statusItem: NSStatusItem?
+  private(set) var macChannel: FlutterMethodChannel?
+  var openURL: (URL) -> Void = { NSWorkspace.shared.open($0) }
   private var activity: NSObjectProtocol?
 
   static let showWindowNotification = Notification.Name("com.auxislabs.waterBreakReminder.showWindow")
@@ -52,6 +54,14 @@ class MainFlutterWindow: NSWindow {
       channel.invokeMethod("overlayAction", arguments: action)
     }
 
+    let macChannel = FlutterMethodChannel(
+      name: "water_break/macos",
+      binaryMessenger: flutterViewController.engine.binaryMessenger)
+    macChannel.setMethodCallHandler { [weak self] call, result in
+      self?.handleMacCall(call, result: result)
+    }
+    self.macChannel = macChannel
+
     setUpStatusItem()
     if #available(macOS 13.0, *) {
       Self.registerLoginItemOnce(
@@ -98,6 +108,24 @@ class MainFlutterWindow: NSWindow {
     }
   }
 
+  func handleMacCall(_ call: FlutterMethodCall, result: FlutterResult) {
+    switch call.method {
+    case "openNotificationSettings":
+      openURL(Self.notificationSettingsURL(bundleIdentifier: Bundle.main.bundleIdentifier ?? ""))
+      result(nil)
+    default:
+      result(FlutterMethodNotImplemented)
+    }
+  }
+
+  static func notificationSettingsURL(bundleIdentifier: String) -> URL {
+    if #available(macOS 13.0, *) {
+      return URL(
+        string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=\(bundleIdentifier)")!
+    }
+    return URL(string: "x-apple.systempreferences:com.apple.preference.notifications")!
+  }
+
   static let loginItemRegisteredKey = "loginItemRegistered"
 
   /// Only the installed copy registers, and only once, so turning it off in
@@ -128,6 +156,9 @@ class MainFlutterWindow: NSWindow {
     let open = NSMenuItem(title: "Open Water Break", action: #selector(openFromMenu), keyEquivalent: "")
     open.target = self
     menu.addItem(open)
+    let help = NSMenuItem(title: "How it works", action: #selector(showHowItWorks), keyEquivalent: "")
+    help.target = self
+    menu.addItem(help)
     menu.addItem(.separator())
     menu.addItem(NSMenuItem(title: "Quit", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
     item.menu = menu
@@ -136,6 +167,11 @@ class MainFlutterWindow: NSWindow {
 
   @objc func openFromMenu() {
     showMainWindow()
+  }
+
+  @objc func showHowItWorks() {
+    showMainWindow()
+    macChannel?.invokeMethod("showWelcome", arguments: nil)
   }
 }
 

@@ -8,6 +8,7 @@ import 'package:water_break_reminder/ui/history_page.dart';
 import 'package:water_break_reminder/ui/home_page.dart';
 import 'package:water_break_reminder/ui/settings_page.dart';
 import 'package:water_break_reminder/ui/setup_page.dart';
+import 'package:water_break_reminder/ui/welcome_page.dart';
 
 import 'ui_harness.dart';
 
@@ -177,6 +178,80 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(SettingsPage), findsOneWidget);
     await h.tearDown(tester);
+  });
+
+  group('welcome', () {
+    Future<UiHarness> pumpFirstLaunch(
+      WidgetTester tester, {
+      ControllerMode mode = ControllerMode.desktop,
+    }) async {
+      final h = UiHarness(mode: mode);
+      await tester.runAsync(() => h.create(welcomeSeen: false));
+      await tester.pumpWidget(wrap(HomePage(controller: h.controller)));
+      await tester.pumpAndSettle();
+      return h;
+    }
+
+    testWidgets('opens by itself on the first desktop launch', (tester) async {
+      final h = await pumpFirstLaunch(tester);
+      expect(find.byType(WelcomePage), findsOneWidget);
+      await tester.tap(find.text('Get started'));
+      await tester.pumpAndSettle();
+      expect(find.byType(WelcomePage), findsNothing);
+      expect(find.text('I just had water'), findsOneWidget);
+      await h.tearDown(tester);
+    });
+
+    testWidgets('does not open once seen', (tester) async {
+      final h = await pumpHome(tester);
+      await tester.pumpAndSettle();
+      expect(find.byType(WelcomePage), findsNothing);
+      await h.tearDown(tester);
+    });
+
+    testWidgets('never opens on Android', (tester) async {
+      final h = await pumpFirstLaunch(tester, mode: ControllerMode.androidUi);
+      expect(find.byType(WelcomePage), findsNothing);
+      await h.tearDown(tester);
+    });
+
+    testWidgets('"How it works" in the menu bar opens it', (tester) async {
+      final h = await pumpHome(tester);
+      h.mac.showWelcome!();
+      await tester.pumpAndSettle();
+      expect(find.byType(WelcomePage), findsOneWidget);
+      await h.tearDown(tester);
+    });
+
+    testWidgets('choosing "How it works" again does not stack copies', (
+      tester,
+    ) async {
+      final h = await pumpHome(tester);
+      h.mac.showWelcome!();
+      await tester.pumpAndSettle();
+      h.mac.showWelcome!();
+      await tester.pumpAndSettle();
+      expect(find.byType(WelcomePage), findsOneWidget);
+      await tester.tap(find.text('Get started'));
+      await tester.pumpAndSettle();
+      expect(find.byType(WelcomePage), findsNothing);
+      h.mac.showWelcome!();
+      await tester.pumpAndSettle();
+      expect(find.byType(WelcomePage), findsOneWidget, reason: 'reopens');
+      await h.tearDown(tester);
+    });
+
+    testWidgets('a menu request after the home page is gone is ignored', (
+      tester,
+    ) async {
+      final h = await pumpHome(tester);
+      final show = h.mac.showWelcome!;
+      await tester.pumpWidget(const SizedBox());
+      show();
+      await tester.pump();
+      expect(find.byType(WelcomePage), findsNothing);
+      h.controller.dispose();
+    });
   });
 
   group('Android setup banner', () {

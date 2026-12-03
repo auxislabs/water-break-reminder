@@ -20,6 +20,7 @@ class UiHarness {
   final notifications = FakeNotifications();
   final chime = FakeChime();
   final android = FakeAndroid();
+  final mac = FakeMac();
   late SettingsStore store;
   late ReminderController controller;
 
@@ -27,6 +28,7 @@ class UiHarness {
     Duration dueIn = const Duration(minutes: 90),
     bool noDue = false,
     ReminderSettings? settings,
+    bool welcomeSeen = true,
   }) async {
     final s =
         settings ??
@@ -40,6 +42,7 @@ class UiHarness {
       'settings': jsonEncode(s.toJson()),
       if (!noDue)
         'nextDueEpochMs': DateTime.now().add(dueIn).millisecondsSinceEpoch,
+      'welcomeSeen': welcomeSeen,
     });
     store = await SettingsStore.open();
     controller = ReminderController(
@@ -50,6 +53,7 @@ class UiHarness {
       overlay: overlay,
       notifications: mode == ControllerMode.desktop ? notifications : null,
       android: mode == ControllerMode.desktop ? null : android,
+      mac: mode == ControllerMode.desktop ? mac : null,
     );
     await controller.start();
     return controller;

@@ -36,8 +36,54 @@ class FakePlugin implements FlutterLocalNotificationsPlugin {
   Future<void> cancel({required int id, String? tag}) async =>
       cancelled.add(id);
 
+  FlutterLocalNotificationsPlatform? platform;
+
+  @override
+  T? resolvePlatformSpecificImplementation<
+    T extends FlutterLocalNotificationsPlatform
+  >() => platform is T ? platform as T : null;
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class FakeMacOS extends MacOSFlutterLocalNotificationsPlugin {
+  Map<String, bool>? requested;
+  bool? grant = true;
+  bool? enabled = true;
+
+  @override
+  Future<bool?> requestPermissions({
+    bool sound = false,
+    bool alert = false,
+    bool badge = false,
+    bool provisional = false,
+    bool critical = false,
+    bool providesAppNotificationSettings = false,
+  }) async {
+    requested = {
+      'sound': sound,
+      'alert': alert,
+      'badge': badge,
+      'provisional': provisional,
+      'critical': critical,
+    };
+    return grant;
+  }
+
+  @override
+  Future<NotificationsEnabledOptions?> checkPermissions() async =>
+      enabled == null
+      ? null
+      : NotificationsEnabledOptions(
+          isEnabled: enabled!,
+          isSoundEnabled: enabled!,
+          isAlertEnabled: enabled!,
+          isBadgeEnabled: enabled!,
+          isProvisionalEnabled: false,
+          isCriticalEnabled: false,
+          isProvidesAppNotificationSettingsEnabled: false,
+        );
 }
 
 void main() {
@@ -70,6 +116,14 @@ void main() {
       expect(actions.map((a) => a.title), ['Done', 'Snooze']);
     });
 
+    test('does not ask for permission, so startup never waits on it', () async {
+      await service.init(onResponse: (_) {});
+      final mac = plugin.initSettings!.macOS!;
+      expect(mac.requestAlertPermission, isFalse);
+      expect(mac.requestSoundPermission, isFalse);
+      expect(mac.requestBadgePermission, isFalse);
+    });
+
     test('responses are forwarded with their action id', () async {
       final received = <String?>[];
       await service.init(onResponse: received.add);
@@ -84,6 +138,53 @@ void main() {
         );
       }
       expect(received, ['done', 'snooze', null]);
+    });
+  });
+
+  group('permission', () {
+    late FakeMacOS macOS;
+    setUp(() {
+      macOS = FakeMacOS();
+      plugin.platform = macOS;
+    });
+
+    test('requests alerts, sound and badges only', () async {
+      expect(await service.requestPermission(), isTrue);
+      expect(macOS.requested, {
+        'sound': true,
+        'alert': true,
+        'badge': true,
+        'provisional': false,
+        'critical': false,
+      });
+    });
+
+    test('a declined or unanswered request is not allowed', () async {
+      macOS.grant = false;
+      expect(await service.requestPermission(), isFalse);
+      macOS.grant = null;
+      expect(await service.requestPermission(), isFalse);
+    });
+
+    test('isPermitted follows the macOS setting', () async {
+      expect(await service.isPermitted(), isTrue);
+      macOS.enabled = false;
+      expect(await service.isPermitted(), isFalse);
+      macOS.enabled = null;
+      expect(await service.isPermitted(), isFalse);
+    });
+
+    test('without the macOS plugin nothing is allowed', () async {
+      plugin.platform = null;
+      expect(await service.requestPermission(), isFalse);
+      expect(await service.isPermitted(), isFalse);
+    });
+
+    test('an injected macOS plugin takes precedence', () async {
+      plugin.platform = null;
+      final injected = NotificationService(plugin: plugin, macOS: macOS);
+      expect(await injected.requestPermission(), isTrue);
+      expect(macOS.requested, isNotNull);
     });
   });
 

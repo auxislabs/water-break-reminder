@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:water_break_reminder/main.dart' as app;
 import 'package:water_break_reminder/ui/home_page.dart';
+import 'package:water_break_reminder/ui/welcome_page.dart';
 
 const notificationsChannel = 'dexterous.com/flutter/local_notifications';
 
@@ -96,12 +97,13 @@ void main() {
   );
 
   testWidgets(
-    'main starts the desktop app on the home page',
+    'main shows the home page with the welcome on first launch',
     (tester) async {
       SharedPreferences.setMockInitialValues({});
       await tester.runAsync(app.main);
-      await tester.pump();
-      expect(find.byType(HomePage), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(find.byType(HomePage, skipOffstage: false), findsOneWidget);
+      expect(find.byType(WelcomePage), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     },
     variant: const TargetPlatformVariant(<TargetPlatform>{

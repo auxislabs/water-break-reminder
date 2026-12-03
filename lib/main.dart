@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 
 import 'platform/android_bridge.dart';
+import 'platform/mac_bridge.dart';
 import 'platform/overlay_channel.dart';
 import 'reminder_controller.dart';
 import 'services/chime_service.dart';
@@ -42,6 +43,7 @@ Future<ReminderController> _createController(ControllerMode mode) async {
         ? NotificationService()
         : null,
     android: mode == ControllerMode.desktop ? null : AndroidBridge(),
+    mac: mode == ControllerMode.desktop ? MacBridge() : null,
   );
 }
 

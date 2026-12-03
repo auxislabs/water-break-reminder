@@ -9,6 +9,7 @@ class SettingsStore {
 
   static const _settingsKey = 'settings';
   static const _nextDueKey = 'nextDueEpochMs';
+  static const _welcomeSeenKey = 'welcomeSeen';
 
   final SharedPreferences _prefs;
 
@@ -34,4 +35,8 @@ class SettingsStore {
 
   Future<void> saveNextDue(DateTime nextDue) =>
       _prefs.setInt(_nextDueKey, nextDue.millisecondsSinceEpoch);
+
+  bool loadWelcomeSeen() => _prefs.getBool(_welcomeSeenKey) ?? false;
+
+  Future<void> saveWelcomeSeen() => _prefs.setBool(_welcomeSeenKey, true);
 }

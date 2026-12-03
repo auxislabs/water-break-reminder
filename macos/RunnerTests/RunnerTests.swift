@@ -409,14 +409,55 @@ final class MainFlutterWindowTests: XCTestCase {
     let item = try XCTUnwrap(window.statusItem)
     XCTAssertNotNil(item.button?.image)
     let menu = try XCTUnwrap(item.menu)
-    XCTAssertEqual(menu.items.count, 3)
+    XCTAssertEqual(menu.items.count, 4)
     XCTAssertEqual(menu.items[0].title, "Open Water Break")
     XCTAssertTrue(menu.items[0].target === window)
     XCTAssertEqual(menu.items[0].action, #selector(MainFlutterWindow.openFromMenu))
-    XCTAssertTrue(menu.items[1].isSeparatorItem)
-    XCTAssertEqual(menu.items[2].title, "Quit")
-    XCTAssertEqual(menu.items[2].keyEquivalent, "q")
-    XCTAssertEqual(menu.items[2].action, #selector(NSApplication.terminate(_:)))
+    XCTAssertEqual(menu.items[1].title, "How it works")
+    XCTAssertTrue(menu.items[1].target === window)
+    XCTAssertEqual(menu.items[1].action, #selector(MainFlutterWindow.showHowItWorks))
+    XCTAssertTrue(menu.items[2].isSeparatorItem)
+    XCTAssertEqual(menu.items[3].title, "Quit")
+    XCTAssertEqual(menu.items[3].keyEquivalent, "q")
+    XCTAssertEqual(menu.items[3].action, #selector(NSApplication.terminate(_:)))
+  }
+
+  func testHowItWorksShowsTheWindow() {
+    window.orderOut(nil)
+    window.showHowItWorks()
+    XCTAssertTrue(window.isVisible)
+    XCTAssertNotNil(window.macChannel)
+  }
+
+  // macOS channel
+
+  private func macCall(_ method: String) -> Any? {
+    var reply: Any? = "no reply"
+    window.handleMacCall(FlutterMethodCall(methodName: method, arguments: nil)) { reply = $0 }
+    return reply
+  }
+
+  func testOpenNotificationSettingsOpensThisAppsPane() {
+    var opened: [URL] = []
+    let original = window.openURL
+    window.openURL = { opened.append($0) }
+    defer { window.openURL = original }
+
+    XCTAssertNil(macCall("openNotificationSettings"))
+    XCTAssertEqual(opened, [
+      MainFlutterWindow.notificationSettingsURL(bundleIdentifier: Bundle.main.bundleIdentifier!),
+    ])
+  }
+
+  func testNotificationSettingsURLTargetsTheBundle() {
+    XCTAssertEqual(
+      MainFlutterWindow.notificationSettingsURL(bundleIdentifier: "com.auxislabs.waterBreakReminder")
+        .absoluteString,
+      "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=com.auxislabs.waterBreakReminder")
+  }
+
+  func testUnknownMacCallIsNotImplemented() {
+    XCTAssertTrue((macCall("bogus") as AnyObject) === (FlutterMethodNotImplemented as AnyObject))
   }
 
   func testOverlayActionsAreWired() {

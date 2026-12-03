@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:water_break_reminder/platform/android_bridge.dart';
+import 'package:water_break_reminder/platform/mac_bridge.dart';
 import 'package:water_break_reminder/platform/overlay_channel.dart';
 import 'package:water_break_reminder/services/chime_service.dart';
 import 'package:water_break_reminder/services/history_store.dart';
@@ -67,6 +70,25 @@ class FakeNotifications implements NotificationService {
     this.onResponse = onResponse;
   }
 
+  int permissionRequests = 0;
+
+  /// The prompt's answer; null leaves it unanswered until [answer].
+  bool? permissionAnswer = true;
+  bool permitted = true;
+  final _pending = Completer<bool>();
+
+  void answer(bool allowed) => _pending.complete(allowed);
+
+  @override
+  Future<bool> requestPermission() {
+    permissionRequests++;
+    final a = permissionAnswer;
+    return a == null ? _pending.future : Future.value(a);
+  }
+
+  @override
+  Future<bool> isPermitted() async => permitted;
+
   @override
   Future<void> showReminder() async => shows++;
 
@@ -83,6 +105,17 @@ class FakeChime implements ChimeService {
 
   @override
   Future<void> stop() async => stops++;
+}
+
+class FakeMac implements MacBridge {
+  void Function()? showWelcome;
+  int notificationSettingsOpened = 0;
+
+  @override
+  void setShowWelcomeHandler(void Function() onShow) => showWelcome = onShow;
+
+  @override
+  Future<void> openNotificationSettings() async => notificationSettingsOpened++;
 }
 
 class FakeAndroid implements AndroidBridge {

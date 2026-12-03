@@ -61,6 +61,19 @@ void main() {
     expect(store.loadNextDue(), DateTime(2026, 11, 30, 11));
   });
 
+  test('welcome is not seen when nothing is stored', () async {
+    final store = await SettingsStore.open();
+    expect(store.loadWelcomeSeen(), isFalse);
+  });
+
+  test('saveWelcomeSeen is remembered under "welcomeSeen"', () async {
+    final store = await SettingsStore.open();
+    await store.saveWelcomeSeen();
+    expect(store.loadWelcomeSeen(), isTrue);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool('welcomeSeen'), isTrue);
+  });
+
   test('reload completes and keeps values', () async {
     final store = await SettingsStore.open();
     await store.saveNextDue(DateTime(2026, 11, 30, 12));

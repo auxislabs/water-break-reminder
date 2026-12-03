@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import 'models/reminder_settings.dart';
 import 'platform/android_bridge.dart';
+import 'platform/mac_bridge.dart';
 import 'platform/overlay_channel.dart';
 import 'services/chime_service.dart';
 import 'services/history_store.dart';
@@ -31,6 +32,7 @@ class ReminderController extends ChangeNotifier {
     required this._overlay,
     this._notifications,
     this._android,
+    this._mac,
     this._clock = DateTime.now,
   });
 
@@ -44,12 +46,15 @@ class ReminderController extends ChangeNotifier {
   final OverlayChannel _overlay;
   final NotificationService? _notifications;
   final AndroidBridge? _android;
+  final MacBridge? _mac;
   final DateTime Function() _clock;
 
   late ReminderSettings _settings;
   DateTime? _nextDue;
   bool _isReminding = false;
   int _doneToday = 0;
+  bool? _notificationsAllowed;
+  bool _disposed = false;
   Timer? _timer;
 
   ReminderSettings get settings => _settings;
@@ -58,6 +63,15 @@ class ReminderController extends ChangeNotifier {
   int get doneToday => _doneToday;
   HistoryStore get history => _history;
   AndroidBridge? get android => _android;
+  MacBridge? get mac => _mac;
+
+  /// Null until the macOS prompt is answered, and always null on Android.
+  bool? get notificationsAllowed => _notificationsAllowed;
+
+  bool get shouldShowWelcome =>
+      mode == ControllerMode.desktop && !_settingsStore.loadWelcomeSeen();
+
+  Future<void> markWelcomeSeen() => _settingsStore.saveWelcomeSeen();
 
   Future<void> start() async {
     _settings = _settingsStore.loadSettings();
@@ -67,6 +81,7 @@ class ReminderController extends ChangeNotifier {
     switch (mode) {
       case ControllerMode.desktop:
         await _notifications?.init(onResponse: _onNotificationResponse);
+        unawaited(_requestNotifications());
         await _refreshDoneToday();
         _tick();
         _timer = Timer.periodic(_tickInterval, (_) => _tick());
@@ -207,6 +222,26 @@ class ReminderController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> _requestNotifications() async {
+    final notifications = _notifications;
+    if (notifications == null) return;
+    final allowed = await notifications.requestPermission();
+    if (_disposed) return;
+    _notificationsAllowed = allowed;
+    notifyListeners();
+  }
+
+  /// Picks up a change made in System Settings. Skipped while the first
+  /// prompt is unanswered, because macOS reports that as not allowed.
+  Future<void> refreshNotificationPermission() async {
+    final notifications = _notifications;
+    if (notifications == null || _notificationsAllowed == null) return;
+    final allowed = await notifications.isPermitted();
+    if (_disposed) return;
+    _notificationsAllowed = allowed;
+    notifyListeners();
+  }
+
   void _onNotificationResponse(String? actionId) {
     if (actionId == NotificationService.doneAction) markDone();
     if (actionId == NotificationService.snoozeAction) snooze();
@@ -219,6 +254,7 @@ class ReminderController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _timer?.cancel();
     super.dispose();
   }

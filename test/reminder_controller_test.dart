@@ -23,16 +23,19 @@ class Harness {
   final notifications = FakeNotifications();
   final chime = FakeChime();
   final android = FakeAndroid();
+  final mac = FakeMac();
   late ReminderController controller;
   int notifyCount = 0;
 
   Future<ReminderController> start({
     DateTime? nextDue,
     ReminderSettings? settings,
+    bool? welcomeSeen,
   }) async {
     SharedPreferences.setMockInitialValues({
       if (nextDue != null) 'nextDueEpochMs': nextDue.millisecondsSinceEpoch,
       if (settings != null) 'settings': jsonEncode(settings.toJson()),
+      'welcomeSeen': ?welcomeSeen,
     });
     store = await SettingsStore.open();
     controller = ReminderController(
@@ -43,6 +46,7 @@ class Harness {
       overlay: overlay,
       notifications: mode == ControllerMode.desktop ? notifications : null,
       android: mode == ControllerMode.desktop ? null : android,
+      mac: mode == ControllerMode.desktop ? mac : null,
       clock: () => now,
     )..addListener(() => notifyCount++);
     await controller.start();
@@ -617,6 +621,115 @@ void main() {
       );
       await c.handleAlarm(force: false);
       expect(h.overlay.shows.single.playSound, isFalse);
+    });
+  });
+
+  group('notification permission', () {
+    late Harness h;
+    setUp(() => h = Harness(ControllerMode.desktop));
+    tearDown(() => h.dispose());
+
+    test('start finishes while the macOS prompt is still unanswered', () async {
+      h.notifications.permissionAnswer = null;
+      final c = await h.start();
+      expect(h.notifications.permissionRequests, 1);
+      expect(c.notificationsAllowed, isNull);
+      expect(c.nextDue, mon(11), reason: 'the countdown is ready');
+    });
+
+    test('the answer is published once the prompt is answered', () async {
+      h.notifications.permissionAnswer = null;
+      final c = await h.start();
+      final before = h.notifyCount;
+      h.notifications.answer(false);
+      await h.settle();
+      expect(c.notificationsAllowed, isFalse);
+      expect(h.notifyCount, greaterThan(before));
+    });
+
+    test('an already granted permission is reported after start', () async {
+      final c = await h.start();
+      expect(c.notificationsAllowed, isTrue);
+    });
+
+    test('an answer arriving after dispose is ignored', () async {
+      h.notifications.permissionAnswer = null;
+      final c = await h.start();
+      h.dispose();
+      h.notifications.answer(true);
+      await h.settle();
+      expect(c.notificationsAllowed, isNull);
+    });
+
+    test('refresh picks up a change made in System Settings', () async {
+      final c = await h.start();
+      h.notifications.permitted = false;
+      await c.refreshNotificationPermission();
+      expect(c.notificationsAllowed, isFalse);
+      h.notifications.permitted = true;
+      await c.refreshNotificationPermission();
+      expect(c.notificationsAllowed, isTrue);
+    });
+
+    test('refresh is skipped while the prompt is unanswered', () async {
+      h.notifications.permissionAnswer = null;
+      h.notifications.permitted = false;
+      final c = await h.start();
+      await c.refreshNotificationPermission();
+      expect(c.notificationsAllowed, isNull);
+    });
+
+    test('a refresh finishing after dispose is ignored', () async {
+      final c = await h.start();
+      h.notifications.permitted = false;
+      final refresh = c.refreshNotificationPermission();
+      h.dispose();
+      await refresh;
+      expect(c.notificationsAllowed, isTrue);
+    });
+  });
+
+  test('Android never asks for notification permission', () async {
+    final a = Harness(ControllerMode.androidUi);
+    final c = await a.start();
+    await c.refreshNotificationPermission();
+    expect(c.notificationsAllowed, isNull);
+    expect(a.notifications.permissionRequests, 0);
+    a.dispose();
+  });
+
+  group('welcome', () {
+    test('desktop shows it until it is marked seen', () async {
+      final h = Harness(ControllerMode.desktop);
+      final c = await h.start();
+      expect(c.shouldShowWelcome, isTrue);
+      await c.markWelcomeSeen();
+      expect(c.shouldShowWelcome, isFalse);
+      expect(h.store.loadWelcomeSeen(), isTrue);
+      h.dispose();
+    });
+
+    test('desktop does not show it once seen', () async {
+      final h = Harness(ControllerMode.desktop);
+      final c = await h.start(welcomeSeen: true);
+      expect(c.shouldShowWelcome, isFalse);
+      h.dispose();
+    });
+
+    test('Android never shows it', () async {
+      final h = Harness(ControllerMode.androidUi);
+      final c = await h.start();
+      expect(c.shouldShowWelcome, isFalse);
+      h.dispose();
+    });
+
+    test('the mac bridge is exposed on desktop only', () async {
+      final d = Harness(ControllerMode.desktop);
+      expect((await d.start()).mac, same(d.mac));
+      d.dispose();
+      final a = Harness(ControllerMode.androidUi);
+      expect((await a.start()).mac, isNull);
+      a.dispose();
     });
   });
 }

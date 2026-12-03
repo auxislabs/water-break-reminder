@@ -1,8 +1,11 @@
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 class NotificationService {
-  NotificationService({FlutterLocalNotificationsPlugin? plugin})
-    : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
+  NotificationService({
+    FlutterLocalNotificationsPlugin? plugin,
+    MacOSFlutterLocalNotificationsPlugin? macOS,
+  }) : _plugin = plugin ?? FlutterLocalNotificationsPlugin(),
+       _macOSOverride = macOS;
 
   static const _reminderId = 1;
   static const _category = 'water_break';
@@ -10,11 +13,24 @@ class NotificationService {
   static const snoozeAction = 'snooze';
 
   final FlutterLocalNotificationsPlugin _plugin;
+  final MacOSFlutterLocalNotificationsPlugin? _macOSOverride;
+
+  MacOSFlutterLocalNotificationsPlugin? get _macOS =>
+      _macOSOverride ??
+      _plugin
+          .resolvePlatformSpecificImplementation<
+            MacOSFlutterLocalNotificationsPlugin
+          >();
 
   Future<void> init({
     required void Function(String? actionId) onResponse,
   }) async {
     final darwin = DarwinInitializationSettings(
+      // Requesting here would block until the user answers the macOS
+      // prompt, leaving the window blank; see [requestPermission].
+      requestAlertPermission: false,
+      requestSoundPermission: false,
+      requestBadgePermission: false,
       notificationCategories: [
         DarwinNotificationCategory(
           _category,
@@ -30,6 +46,15 @@ class NotificationService {
       onDidReceiveNotificationResponse: (r) => onResponse(r.actionId),
     );
   }
+
+  /// Shows the macOS prompt the first time and completes once it is
+  /// answered; afterwards completes at once with the saved answer.
+  Future<bool> requestPermission() async =>
+      await _macOS?.requestPermissions(alert: true, sound: true, badge: true) ??
+      false;
+
+  Future<bool> isPermitted() async =>
+      (await _macOS?.checkPermissions())?.isEnabled ?? false;
 
   Future<void> showReminder() => _plugin.show(
     id: _reminderId,
