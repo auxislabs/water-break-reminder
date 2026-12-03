@@ -150,13 +150,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Breaks taken today: ${c.doneToday}',
+                    'Breaks taken today: ${c.doneToday} · '
+                    'Skipped: ${c.skippedToday}',
                     style: theme.textTheme.titleMedium,
                   ),
                   const SizedBox(height: 32),
                   FilledButton.icon(
                     icon: const Icon(Icons.check),
-                    label: Text(c.isReminding ? 'Done' : 'I just had water'),
+                    label: Text(
+                      c.isReminding ? 'Hydrated' : 'I just had water',
+                    ),
                     onPressed: c.markDone,
                   ),
                   if (c.isReminding) ...[
@@ -165,6 +168,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       onPressed: c.snooze,
                       child: Text('Snooze ${c.settings.snoozeMinutes} min'),
                     ),
+                    const SizedBox(height: 4),
+                    TextButton(onPressed: c.skip, child: const Text('Skip')),
                   ],
                   if (kDebugMode && !c.isReminding) ...[
                     const SizedBox(height: 24),

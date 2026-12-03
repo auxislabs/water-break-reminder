@@ -50,7 +50,7 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
               children: [
                 _tile(
                   'Notifications',
-                  'Shows the reminder with Done and Snooze buttons.',
+                  'Shows the reminder with Hydrated, Snooze and Skip buttons.',
                   s.notifications,
                   () async {
                     await a.requestNotifications();

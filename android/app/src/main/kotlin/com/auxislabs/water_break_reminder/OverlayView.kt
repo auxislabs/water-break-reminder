@@ -24,6 +24,7 @@ class OverlayView(
     snoozeLabel: String,
     onSnooze: () -> Unit,
     onDone: () -> Unit,
+    onSkip: () -> Unit,
 ) {
     private val windowManager = context.getSystemService(WindowManager::class.java)
     private val root: View
@@ -82,7 +83,15 @@ class OverlayView(
         val buttons = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             addView(button(snoozeLabel, filled = false, onSnooze))
-            addView(button("Done", filled = true, onDone))
+            addView(button("Hydrated", filled = true, onDone))
+        }
+        val skip = TextView(context).apply {
+            text = "Skip"
+            setTextColor(secondaryColor)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            gravity = Gravity.CENTER
+            setPadding(dp(16), dp(14), dp(16), dp(2))
+            setOnClickListener { onSkip() }
         }
 
         val card = LinearLayout(context).apply {
@@ -99,6 +108,7 @@ class OverlayView(
             addView(buttons, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT,
             ))
+            addView(skip)
         }
 
         root = FrameLayout(context).apply {

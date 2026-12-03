@@ -1,6 +1,8 @@
 import 'package:sqflite/sqflite.dart';
 
-enum BreakAction { done, snoozed }
+/// Stored by name, so existing names must not change. [done] is shown as
+/// "Hydrated".
+enum BreakAction { done, snoozed, skipped }
 
 class BreakEntry {
   const BreakEntry({required this.at, required this.action});
@@ -45,10 +47,10 @@ class HistoryStore {
         .toList();
   }
 
-  Future<int> doneCountSince(DateTime since) async {
+  Future<int> countSince(BreakAction action, DateTime since) async {
     final result = await _db.rawQuery(
       'SELECT COUNT(*) AS c FROM breaks WHERE action = ? AND at_ms >= ?',
-      [BreakAction.done.name, since.millisecondsSinceEpoch],
+      [action.name, since.millisecondsSinceEpoch],
     );
     return result.first['c'] as int;
   }

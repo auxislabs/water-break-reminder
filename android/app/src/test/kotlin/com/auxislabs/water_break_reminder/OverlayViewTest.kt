@@ -33,7 +33,10 @@ class OverlayViewTest {
         app, "Time for a break", "Sip some water", "Snooze 10 min",
         onSnooze = { actions += "snooze" },
         onDone = { actions += "done" },
+        onSkip = { actions += "skip" },
     )
+
+    private fun skip(): TextView = card().let { it.getChildAt(it.childCount - 1) as TextView }
 
     private fun root(): View = windowViews().single()
 
@@ -65,14 +68,14 @@ class OverlayViewTest {
         val card = card()
         assertTrue(card.getChildAt(0) is ImageView)
         val texts = card.descendants<TextView>().filter { it !is Button }.map { it.text.toString() }
-        assertEquals(listOf("Time for a break", "Sip some water"), texts)
+        assertEquals(listOf("Time for a break", "Sip some water", "Skip"), texts)
     }
 
     @Test
-    fun buttonsAreSnoozeThenDone() {
+    fun buttonsAreSnoozeThenHydrated() {
         show()
         val buttons = card().descendants<Button>()
-        assertEquals(listOf("Snooze 10 min", "Done"), buttons.map { it.text.toString() })
+        assertEquals(listOf("Snooze 10 min", "Hydrated"), buttons.map { it.text.toString() })
         buttons.forEach { assertFalse(it.isAllCaps) }
         assertEquals(Color.WHITE, buttons[1].currentTextColor)
         assertEquals(Color.rgb(10, 132, 255), buttons[0].currentTextColor)
@@ -90,6 +93,16 @@ class OverlayViewTest {
         show()
         card().descendants<Button>()[0].performClick()
         assertEquals(listOf("snooze"), actions)
+    }
+
+    @Test
+    fun skipIsAQuietLinkBelowTheButtons() {
+        show()
+        val skip = skip()
+        assertEquals("Skip", skip.text.toString())
+        assertFalse(skip is Button)
+        skip.performClick()
+        assertEquals(listOf("skip"), actions)
     }
 
     @Test

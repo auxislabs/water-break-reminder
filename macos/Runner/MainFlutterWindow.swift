@@ -224,14 +224,20 @@ final class KeyablePanel: NSPanel {
 }
 
 /// Dimmed, click-blocking panel on every display and every Space, including
-/// over full-screen apps, with Done and Snooze buttons.
+/// over full-screen apps, with Skip, Snooze and Hydrated buttons.
 final class BreakOverlay: NSObject {
+  /// Left to right on the card. Raw values are the actions sent to Dart.
+  enum Choice: String, CaseIterable {
+    case skip, snooze, done
+  }
+
   var onAction: ((String) -> Void)?
 
   private(set) var panels: [KeyablePanel] = []
   private var content: (title: String, message: String, snoozeLabel: String)?
-  private(set) var buttonPairs: [(snooze: NSButton, done: NSButton)] = []
-  private(set) var snoozeSelected = false
+  /// One row per panel, in [Choice.allCases] order.
+  private(set) var buttonRows: [[Choice: NSButton]] = []
+  private(set) var selected = Choice.done
 
   override init() {
     super.init()
@@ -242,7 +248,7 @@ final class BreakOverlay: NSObject {
 
   func show(title: String, message: String, snoozeLabel: String) {
     content = (title, message, snoozeLabel)
-    snoozeSelected = false
+    selected = .done
     rebuild()
   }
 
@@ -250,7 +256,7 @@ final class BreakOverlay: NSObject {
     content = nil
     panels.forEach { $0.orderOut(nil) }
     panels.removeAll()
-    buttonPairs.removeAll()
+    buttonRows.removeAll()
   }
 
   @objc private func screensChanged() {
@@ -260,7 +266,7 @@ final class BreakOverlay: NSObject {
   private func rebuild() {
     panels.forEach { $0.orderOut(nil) }
     panels.removeAll()
-    buttonPairs.removeAll()
+    buttonRows.removeAll()
     guard let content = content else { return }
 
     for screen in NSScreen.screens {
@@ -286,15 +292,17 @@ final class BreakOverlay: NSObject {
   }
 
   func handleKey(_ keyCode: UInt16) -> Bool {
+    let choices = Choice.allCases
+    let index = choices.firstIndex(of: selected)!
     switch keyCode {
     case 123:  // Left arrow
-      snoozeSelected = true
+      selected = choices[max(index - 1, 0)]
       updateHighlight()
     case 124:  // Right arrow
-      snoozeSelected = false
+      selected = choices[min(index + 1, choices.count - 1)]
       updateHighlight()
     case 36, 76:  // Return, keypad Enter
-      snoozeSelected ? snoozePressed() : donePressed()
+      onAction?(selected.rawValue)
     default:
       return false
     }
@@ -304,9 +312,8 @@ final class BreakOverlay: NSObject {
   /// Draws its own ring because the app stays inactive behind the overlay,
   /// so the system default-button styling would render grey.
   private func updateHighlight() {
-    for pair in buttonPairs {
-      style(pair.snooze, selected: snoozeSelected)
-      style(pair.done, selected: !snoozeSelected)
+    for row in buttonRows {
+      for (choice, button) in row { style(button, selected: choice == selected) }
     }
   }
 
@@ -337,15 +344,20 @@ final class BreakOverlay: NSObject {
     message.alignment = .center
     message.textColor = .secondaryLabelColor
 
-    let done = NSButton(title: "Done", target: self, action: #selector(donePressed))
-    done.bezelStyle = .rounded
-    done.controlSize = .large
-    let snooze = NSButton(title: content.snoozeLabel, target: self, action: #selector(snoozePressed))
-    snooze.bezelStyle = .rounded
-    snooze.controlSize = .large
-    buttonPairs.append((snooze, done))
+    let titles: [Choice: String] = [.skip: "Skip", .snooze: content.snoozeLabel, .done: "Hydrated"]
+    let actions: [Choice: Selector] = [
+      .skip: #selector(skipPressed), .snooze: #selector(snoozePressed), .done: #selector(donePressed),
+    ]
+    var row: [Choice: NSButton] = [:]
+    for choice in Choice.allCases {
+      let button = NSButton(title: titles[choice]!, target: self, action: actions[choice]!)
+      button.bezelStyle = .rounded
+      button.controlSize = .large
+      row[choice] = button
+    }
+    buttonRows.append(row)
 
-    let buttons = NSStackView(views: [snooze, done])
+    let buttons = NSStackView(views: Choice.allCases.map { row[$0]! })
     buttons.orientation = .horizontal
     buttons.spacing = 12
 
@@ -377,6 +389,7 @@ final class BreakOverlay: NSObject {
     return root
   }
 
-  @objc func donePressed() { onAction?("done") }
-  @objc func snoozePressed() { onAction?("snooze") }
+  @objc func donePressed() { onAction?(Choice.done.rawValue) }
+  @objc func snoozePressed() { onAction?(Choice.snooze.rawValue) }
+  @objc func skipPressed() { onAction?(Choice.skip.rawValue) }
 }

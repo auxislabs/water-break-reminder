@@ -24,7 +24,7 @@ log show --last 2h --style compact --predicate 'process == "Water Break" OR even
 cd ~/Desktop && rm -f WaterBreakLogs.zip && zip -rq WaterBreakLogs.zip WaterBreakLogs && echo "Done: send ~/Desktop/WaterBreakLogs.zip"
 ```
 
-4. [Open an issue](https://github.com/auxislabs/water-break-reminder/issues/new), say when it crashes (at launch, when a reminder appears, on Done or Snooze) and attach `WaterBreakLogs.zip` from your Desktop.
+4. [Open an issue](https://github.com/auxislabs/water-break-reminder/issues/new), say when it crashes (at launch, when a reminder appears, on Hydrated, Snooze or Skip) and attach `WaterBreakLogs.zip` from your Desktop.
 
 The zip contains the macOS crash reports for Water Break from the last 7 days, the app's system log from the last 2 hours, and your macOS version and Mac type. It includes your Mac username in file paths, nothing else personal, and nothing is uploaded until you attach it.
 

@@ -53,6 +53,7 @@ class ReminderController extends ChangeNotifier {
   DateTime? _nextDue;
   bool _isReminding = false;
   int _doneToday = 0;
+  int _skippedToday = 0;
   bool? _notificationsAllowed;
   bool _disposed = false;
   Timer? _timer;
@@ -61,6 +62,7 @@ class ReminderController extends ChangeNotifier {
   DateTime? get nextDue => _nextDue;
   bool get isReminding => _isReminding;
   int get doneToday => _doneToday;
+  int get skippedToday => _skippedToday;
   HistoryStore get history => _history;
   AndroidBridge? get android => _android;
   MacBridge? get mac => _mac;
@@ -187,6 +189,17 @@ class ReminderController extends ChangeNotifier {
     await _dismiss();
   }
 
+  /// Ends the reminder without counting a break; the next one comes after
+  /// the full interval.
+  Future<void> skip() async {
+    if (!_isReminding) return;
+    final now = _clock();
+    await _history.add(BreakEntry(at: now, action: BreakAction.skipped));
+    await _setNextDue(Schedule(_settings).nextDueAfter(now));
+    await _refreshDoneToday();
+    await _dismiss();
+  }
+
   Future<void> updateSettings(ReminderSettings settings) async {
     _settings = settings;
     await _settingsStore.saveSettings(settings);
@@ -218,9 +231,9 @@ class ReminderController extends ChangeNotifier {
 
   Future<void> _refreshDoneToday() async {
     final now = _clock();
-    _doneToday = await _history.doneCountSince(
-      DateTime(now.year, now.month, now.day),
-    );
+    final today = DateTime(now.year, now.month, now.day);
+    _doneToday = await _history.countSince(BreakAction.done, today);
+    _skippedToday = await _history.countSince(BreakAction.skipped, today);
     notifyListeners();
   }
 
@@ -251,11 +264,13 @@ class ReminderController extends ChangeNotifier {
   void _onNotificationResponse(String? actionId) {
     if (actionId == NotificationService.doneAction) markDone();
     if (actionId == NotificationService.snoozeAction) snooze();
+    if (actionId == NotificationService.skipAction) skip();
   }
 
   void _onOverlayAction(String action) {
     if (action == 'done') markDone();
     if (action == 'snooze') snooze();
+    if (action == 'skip') skip();
   }
 
   @override

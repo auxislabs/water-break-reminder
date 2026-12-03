@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
 
 /// Bridge to the native full-screen overlay. Native code calls back with
-/// `overlayAction` and an argument of `done` or `snooze`.
+/// `overlayAction` and an argument of `done`, `snooze` or `skip`.
 class OverlayChannel {
   static const _channel = MethodChannel('water_break/overlay');
 

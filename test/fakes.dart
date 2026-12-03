@@ -20,9 +20,8 @@ class FakeHistory implements HistoryStore {
   }
 
   @override
-  Future<int> doneCountSince(DateTime since) async => entries
-      .where((e) => e.action == BreakAction.done && !e.at.isBefore(since))
-      .length;
+  Future<int> countSince(BreakAction action, DateTime since) async =>
+      entries.where((e) => e.action == action && !e.at.isBefore(since)).length;
 }
 
 class ShowCall {

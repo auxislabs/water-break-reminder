@@ -19,13 +19,14 @@ import io.flutter.plugin.common.MethodChannel
 /**
  * Started by the alarm. Runs the shared Dart reminder logic (`reminderMain`)
  * in a headless engine, which decides whether to show the reminder and
- * handles Done/Snooze. Dart calls `finished` to stop the service.
+ * handles Hydrated/Snooze/Skip. Dart calls `finished` to stop the service.
  */
 class ReminderService : Service() {
     companion object {
         const val ACTION_START = "start"
         const val ACTION_DONE = "done"
         const val ACTION_SNOOZE = "snooze"
+        const val ACTION_SKIP = "skip"
         private const val EXTRA_FORCE = "force"
         private const val STARTUP_TIMEOUT_MS = 60_000L
 
@@ -75,7 +76,7 @@ class ReminderService : Service() {
         }
 
         when (intent?.action) {
-            ACTION_DONE, ACTION_SNOOZE -> {
+            ACTION_DONE, ACTION_SNOOZE, ACTION_SKIP -> {
                 val channel = overlayChannel
                 if (channel == null) finish() else channel.invokeMethod("overlayAction", intent.action)
             }
@@ -133,6 +134,7 @@ class ReminderService : Service() {
                 this, title, message, snoozeLabel,
                 onSnooze = { overlayChannel?.invokeMethod("overlayAction", "snooze") },
                 onDone = { overlayChannel?.invokeMethod("overlayAction", "done") },
+                onSkip = { overlayChannel?.invokeMethod("overlayAction", "skip") },
             )
         }
     }

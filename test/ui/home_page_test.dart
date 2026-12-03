@@ -113,40 +113,56 @@ void main() {
     tester,
   ) async {
     final h = await pumpHome(tester);
-    expect(find.text('Breaks taken today: 0'), findsOneWidget);
+    expect(find.text('Breaks taken today: 0 · Skipped: 0'), findsOneWidget);
     await tester.tap(find.text('I just had water'));
     await tester.pump();
-    expect(find.text('Breaks taken today: 1'), findsOneWidget);
+    expect(find.text('Breaks taken today: 1 · Skipped: 0'), findsOneWidget);
     expect(h.history.entries.single.action, BreakAction.done);
     await h.tearDown(tester);
   });
 
   testWidgets(
-    'debug "Test reminder now" shows break mode with Done and Snooze',
+    'debug "Test reminder now" shows break mode with Hydrated, Snooze and Skip',
     (tester) async {
       final h = await pumpHome(tester);
       expect(find.text('Snooze 10 min'), findsNothing);
+      expect(find.text('Skip'), findsNothing);
       await tester.tap(find.text('Test reminder now'));
       await tester.pump();
       expect(find.text('Break time!'), findsOneWidget);
-      expect(find.text('Done'), findsOneWidget);
+      expect(find.text('Hydrated'), findsOneWidget);
       expect(find.text('Snooze 10 min'), findsOneWidget);
+      expect(find.text('Skip'), findsOneWidget);
       expect(find.text('Test reminder now'), findsNothing);
       expect(h.overlay.shows, hasLength(1));
       await h.tearDown(tester);
     },
   );
 
-  testWidgets('Done in break mode records and returns to the countdown', (
+  testWidgets('Hydrated in break mode records and returns to the countdown', (
     tester,
   ) async {
     final h = await pumpHome(tester);
     await tester.tap(find.text('Test reminder now'));
     await tester.pump();
-    await tester.tap(find.text('Done'));
+    await tester.tap(find.text('Hydrated'));
     await tester.pump();
     expect(find.text('Break time!'), findsNothing);
-    expect(find.text('Breaks taken today: 1'), findsOneWidget);
+    expect(find.text('Breaks taken today: 1 · Skipped: 0'), findsOneWidget);
+    await h.tearDown(tester);
+  });
+
+  testWidgets('Skip in break mode records a skip and returns', (tester) async {
+    final h = await pumpHome(tester);
+    await tester.tap(find.text('Test reminder now'));
+    await tester.pump();
+    await tester.ensureVisible(find.text('Skip'));
+    await tester.pump();
+    await tester.tap(find.text('Skip'));
+    await tester.pump();
+    expect(find.text('Break time!'), findsNothing);
+    expect(h.history.entries.single.action, BreakAction.skipped);
+    expect(find.text('Breaks taken today: 0 · Skipped: 1'), findsOneWidget);
     await h.tearDown(tester);
   });
 
@@ -160,7 +176,7 @@ void main() {
     await tester.pump();
     expect(find.text('Break time!'), findsNothing);
     expect(h.history.entries.single.action, BreakAction.snoozed);
-    expect(find.text('Breaks taken today: 0'), findsOneWidget);
+    expect(find.text('Breaks taken today: 0 · Skipped: 0'), findsOneWidget);
     await h.tearDown(tester);
   });
 

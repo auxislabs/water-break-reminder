@@ -102,8 +102,9 @@ class _WelcomePageState extends State<WelcomePage> with WidgetsBindingObserver {
                 icon: Icons.keyboard,
                 title: 'When it’s time for a break',
                 body:
-                    'Press Return for Done, or ← then Return to snooze for '
-                    '${s.snoozeMinutes} minutes.',
+                    'Press Return for Hydrated, or use ← and → to choose '
+                    'Snooze (${s.snoozeMinutes} minutes) or Skip, then '
+                    'press Return.',
               ),
               _notificationStep(theme, c.notificationsAllowed),
               if (c.notificationsAllowed == true && _showInDock != null)

@@ -74,8 +74,14 @@ object Notifications {
             )
             .addAction(
                 Notification.Action.Builder(
-                    icon, "Done",
+                    icon, "Hydrated",
                     ReminderService.actionIntent(context, ReminderService.ACTION_DONE),
+                ).build(),
+            )
+            .addAction(
+                Notification.Action.Builder(
+                    icon, "Skip",
+                    ReminderService.actionIntent(context, ReminderService.ACTION_SKIP),
                 ).build(),
             )
             .build()

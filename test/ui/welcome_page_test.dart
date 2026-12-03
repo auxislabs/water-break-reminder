@@ -180,7 +180,8 @@ void main() {
     expect(find.text('When it’s time for a break'), findsOneWidget);
     expect(
       find.text(
-        'Press Return for Done, or ← then Return to snooze for 5 minutes.',
+        'Press Return for Hydrated, or use ← and → to choose '
+        'Snooze (5 minutes) or Skip, then press Return.',
       ),
       findsOneWidget,
     );

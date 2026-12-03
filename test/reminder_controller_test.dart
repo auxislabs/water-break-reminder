@@ -280,7 +280,30 @@ void main() {
     });
 
     test(
-      'overlay Done and Snooze buttons route to markDone and snooze',
+      'skip records, waits the full interval, closes, and is not a break',
+      () async {
+        final c = await h.start(nextDue: mon(10));
+        await c.skip();
+        expect(h.history.entries.single.action, BreakAction.skipped);
+        expect(c.nextDue, mon(11));
+        expect(c.doneToday, 0);
+        expect(c.skippedToday, 1);
+        expect(c.isReminding, isFalse);
+        expect(h.overlay.hides, 1);
+        expect(h.notifications.dismisses, 1);
+      },
+    );
+
+    test('skip with no reminder showing does nothing', () async {
+      final c = await h.start(nextDue: mon(10, 30));
+      await c.skip();
+      expect(h.history.entries, isEmpty);
+      expect(c.nextDue, mon(10, 30));
+      expect(h.overlay.hides, 0);
+    });
+
+    test(
+      'overlay Hydrated, Snooze and Skip buttons route to their actions',
       () async {
         final c = await h.start(nextDue: mon(10));
         h.overlay.tap('done');
@@ -293,6 +316,12 @@ void main() {
         h.overlay.tap('snooze');
         await pumpEventQueue();
         expect(h.history.entries.last.action, BreakAction.snoozed);
+
+        await c.triggerNow();
+        h.overlay.tap('skip');
+        await pumpEventQueue();
+        expect(c.isReminding, isFalse);
+        expect(h.history.entries.last.action, BreakAction.skipped);
       },
     );
 
@@ -320,6 +349,12 @@ void main() {
         h.notifications.onResponse!('done');
         await pumpEventQueue();
         expect(h.history.entries.last.action, BreakAction.done);
+
+        await c.triggerNow();
+        h.notifications.onResponse!('skip');
+        await pumpEventQueue();
+        expect(c.isReminding, isFalse);
+        expect(h.history.entries.last.action, BreakAction.skipped);
       },
     );
 
@@ -368,6 +403,20 @@ void main() {
         BreakEntry(at: mon(9, 30), action: BreakAction.snoozed),
       ]);
       final c = await h.start(nextDue: mon(10, 30));
+      expect(c.doneToday, 1);
+    });
+
+    test('skippedToday counts only today\'s skips', () async {
+      h.history.entries.addAll([
+        BreakEntry(
+          at: DateTime(2026, 11, 29, 23, 59),
+          action: BreakAction.skipped,
+        ),
+        BreakEntry(at: mon(9), action: BreakAction.skipped),
+        BreakEntry(at: mon(9, 30), action: BreakAction.done),
+      ]);
+      final c = await h.start(nextDue: mon(10, 30));
+      expect(c.skippedToday, 1);
       expect(c.doneToday, 1);
     });
 
@@ -610,6 +659,19 @@ void main() {
         await pumpEventQueue();
         expect(h.history.entries.single.action, BreakAction.snoozed);
         expect(h.android.scheduled.last, mon(10, 10));
+        expect(h.android.finishes, 1);
+      },
+    );
+
+    test(
+      'Skip records, re-arms by the full interval and reports finished',
+      () async {
+        final c = await h.start(nextDue: mon(10));
+        await c.handleAlarm(force: false);
+        h.overlay.tap('skip');
+        await pumpEventQueue();
+        expect(h.history.entries.single.action, BreakAction.skipped);
+        expect(h.android.scheduled.last, mon(11));
         expect(h.android.finishes, 1);
       },
     );

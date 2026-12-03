@@ -39,9 +39,22 @@ final class BreakOverlayTests: XCTestCase {
     (button.layer?.borderWidth ?? 0) > 0 && button.bezelColor == .controlAccentColor
   }
 
+  private func button(_ choice: BreakOverlay.Choice) -> NSButton {
+    overlay.buttonRows[0][choice]!
+  }
+
+  private func assertOnlyHighlighted(_ choice: BreakOverlay.Choice, file: StaticString = #filePath, line: UInt = #line) {
+    XCTAssertEqual(overlay.selected, choice, file: file, line: line)
+    for row in overlay.buttonRows {
+      for (c, b) in row {
+        XCTAssertEqual(isHighlighted(b), c == choice, "\(c)", file: file, line: line)
+      }
+    }
+  }
+
   func testStartsHidden() {
     XCTAssertTrue(overlay.panels.isEmpty)
-    XCTAssertTrue(overlay.buttonPairs.isEmpty)
+    XCTAssertTrue(overlay.buttonRows.isEmpty)
   }
 
   func testShowCreatesOnePanelPerScreenCoveringIt() {
@@ -70,70 +83,71 @@ final class BreakOverlayTests: XCTestCase {
     }
   }
 
-  func testCardShowsTitleMessageAndButtons() {
+  func testCardShowsTitleMessageAndButtonsLeftToRight() {
     show()
     let texts = allText(in: overlay.panels[0].contentView!)
     XCTAssertTrue(texts.contains("Time for a break"))
     XCTAssertTrue(texts.contains("Stretch and sip"))
-    XCTAssertTrue(texts.contains("Snooze 10 min"))
-    XCTAssertTrue(texts.contains("Done"))
+    let buttons = texts.filter { ["Skip", "Snooze 10 min", "Hydrated"].contains($0) }
+    XCTAssertEqual(buttons, ["Skip", "Snooze 10 min", "Hydrated"])
   }
 
-  func testOneButtonPairPerPanel() {
+  func testOneButtonRowPerPanel() {
     show()
-    XCTAssertEqual(overlay.buttonPairs.count, overlay.panels.count)
-    XCTAssertEqual(overlay.buttonPairs[0].done.title, "Done")
-    XCTAssertEqual(overlay.buttonPairs[0].snooze.title, "Snooze 10 min")
+    XCTAssertEqual(overlay.buttonRows.count, overlay.panels.count)
+    XCTAssertEqual(button(.skip).title, "Skip")
+    XCTAssertEqual(button(.snooze).title, "Snooze 10 min")
+    XCTAssertEqual(button(.done).title, "Hydrated")
   }
 
-  func testDoneIsHighlightedByDefault() {
+  func testChoicesSendTheDartActionNames() {
+    XCTAssertEqual(BreakOverlay.Choice.allCases.map(\.rawValue), ["skip", "snooze", "done"])
+  }
+
+  func testHydratedIsHighlightedByDefault() {
     show()
-    XCTAssertFalse(overlay.snoozeSelected)
-    for pair in overlay.buttonPairs {
-      XCTAssertTrue(isHighlighted(pair.done))
-      XCTAssertFalse(isHighlighted(pair.snooze))
-    }
+    assertOnlyHighlighted(.done)
   }
 
-  func testLeftArrowSelectsSnoozeOnEveryScreen() {
+  func testLeftArrowMovesLeftOnEveryScreen() {
     show()
     XCTAssertTrue(overlay.handleKey(123))
-    XCTAssertTrue(overlay.snoozeSelected)
-    for pair in overlay.buttonPairs {
-      XCTAssertTrue(isHighlighted(pair.snooze))
-      XCTAssertFalse(isHighlighted(pair.done))
-    }
+    assertOnlyHighlighted(.snooze)
+    XCTAssertTrue(overlay.handleKey(123))
+    assertOnlyHighlighted(.skip)
   }
 
-  func testRightArrowSelectsDoneAgain() {
+  func testRightArrowMovesRight() {
     show()
     _ = overlay.handleKey(123)
+    _ = overlay.handleKey(123)
     XCTAssertTrue(overlay.handleKey(124))
-    XCTAssertFalse(overlay.snoozeSelected)
-    XCTAssertTrue(isHighlighted(overlay.buttonPairs[0].done))
+    assertOnlyHighlighted(.snooze)
+    XCTAssertTrue(overlay.handleKey(124))
+    assertOnlyHighlighted(.done)
   }
 
   func testRepeatedArrowsStayAtTheEnds() {
     show()
-    _ = overlay.handleKey(123)
-    _ = overlay.handleKey(123)
-    XCTAssertTrue(overlay.snoozeSelected)
-    _ = overlay.handleKey(124)
-    _ = overlay.handleKey(124)
-    XCTAssertFalse(overlay.snoozeSelected)
+    for _ in 0..<4 { _ = overlay.handleKey(123) }
+    XCTAssertEqual(overlay.selected, .skip)
+    for _ in 0..<4 { _ = overlay.handleKey(124) }
+    XCTAssertEqual(overlay.selected, .done)
   }
 
-  func testReturnTriggersDoneByDefault() {
+  func testReturnTriggersHydratedByDefault() {
     show()
     XCTAssertTrue(overlay.handleKey(36))
     XCTAssertEqual(actions, ["done"])
   }
 
-  func testReturnTriggersSnoozeAfterLeftArrow() {
+  func testReturnTriggersTheSelectedButton() {
     show()
     _ = overlay.handleKey(123)
     _ = overlay.handleKey(36)
-    XCTAssertEqual(actions, ["snooze"])
+    _ = overlay.handleKey(123)
+    _ = overlay.handleKey(36)
+    XCTAssertEqual(actions, ["snooze", "skip"])
   }
 
   func testKeypadEnterBehavesLikeReturn() {
@@ -150,28 +164,30 @@ final class BreakOverlayTests: XCTestCase {
       XCTAssertFalse(overlay.handleKey(code), "key \(code)")
     }
     XCTAssertTrue(actions.isEmpty)
-    XCTAssertFalse(overlay.snoozeSelected)
+    XCTAssertEqual(overlay.selected, .done)
   }
 
   func testClickingButtonsTriggersActions() {
     show()
-    overlay.buttonPairs[0].done.performClick(nil)
-    overlay.buttonPairs[0].snooze.performClick(nil)
-    XCTAssertEqual(actions, ["done", "snooze"])
+    button(.done).performClick(nil)
+    button(.snooze).performClick(nil)
+    button(.skip).performClick(nil)
+    XCTAssertEqual(actions, ["done", "snooze", "skip"])
   }
 
   func testButtonActionsWithoutHandlerDoNothing() {
     overlay.onAction = nil
     overlay.donePressed()
     overlay.snoozePressed()
+    overlay.skipPressed()
     XCTAssertTrue(actions.isEmpty)
   }
 
-  func testShowingAgainResetsSelectionToDone() {
+  func testShowingAgainResetsSelectionToHydrated() {
     show()
     _ = overlay.handleKey(123)
     show()
-    XCTAssertFalse(overlay.snoozeSelected)
+    XCTAssertEqual(overlay.selected, .done)
     XCTAssertEqual(overlay.panels.count, NSScreen.screens.count)
   }
 
@@ -180,7 +196,7 @@ final class BreakOverlayTests: XCTestCase {
     let panels = overlay.panels
     overlay.hide()
     XCTAssertTrue(overlay.panels.isEmpty)
-    XCTAssertTrue(overlay.buttonPairs.isEmpty)
+    XCTAssertTrue(overlay.buttonRows.isEmpty)
     for panel in panels { XCTAssertFalse(panel.isVisible) }
   }
 
@@ -192,12 +208,12 @@ final class BreakOverlayTests: XCTestCase {
   func testScreenChangeWhileShownRebuildsAndKeepsSelection() {
     show()
     _ = overlay.handleKey(123)
+    _ = overlay.handleKey(123)
     let before = overlay.panels
     NotificationCenter.default.post(name: NSApplication.didChangeScreenParametersNotification, object: nil)
     XCTAssertEqual(overlay.panels.count, NSScreen.screens.count)
     XCTAssertFalse(overlay.panels.first === before.first, "panels are rebuilt")
-    XCTAssertTrue(overlay.snoozeSelected)
-    XCTAssertTrue(isHighlighted(overlay.buttonPairs[0].snooze))
+    assertOnlyHighlighted(.skip)
   }
 
   func testScreenChangeWhileHiddenDoesNothing() {
@@ -362,12 +378,12 @@ final class MainFlutterWindowTests: XCTestCase {
   func testShowCallOpensTheOverlayWithTheGivenText() {
     XCTAssertNil(call("show", ["title": "T", "message": "M", "snoozeLabel": "Snooze 5 min"]))
     XCTAssertEqual(window.overlay.panels.count, NSScreen.screens.count)
-    XCTAssertEqual(window.overlay.buttonPairs[0].snooze.title, "Snooze 5 min")
+    XCTAssertEqual(window.overlay.buttonRows[0][.snooze]!.title, "Snooze 5 min")
   }
 
   func testShowCallWithoutArgumentsUsesDefaults() {
     XCTAssertNil(call("show"))
-    XCTAssertEqual(window.overlay.buttonPairs[0].snooze.title, "Snooze")
+    XCTAssertEqual(window.overlay.buttonRows[0][.snooze]!.title, "Snooze")
   }
 
   func testHideCallClosesTheOverlay() {

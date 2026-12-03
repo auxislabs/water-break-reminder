@@ -23,7 +23,7 @@ void main() {
   test('a new store is empty', () async {
     final store = await openMemory();
     expect(await store.recent(), isEmpty);
-    expect(await store.doneCountSince(DateTime(2000)), 0);
+    expect(await store.countSince(BreakAction.done, DateTime(2000)), 0);
   });
 
   test('add then recent returns the entry with its time and action', () async {
@@ -80,33 +80,61 @@ void main() {
     expect((await store.recent()).single.action, BreakAction.snoozed);
   });
 
-  test(
-    'doneCountSince counts only done entries at or after the time',
-    () async {
-      final store = await openMemory();
-      final since = DateTime(2026, 11, 30);
-      await store.add(
-        BreakEntry(
-          at: since.subtract(const Duration(minutes: 1)),
-          action: BreakAction.done,
-        ),
-      );
-      await store.add(BreakEntry(at: since, action: BreakAction.done));
-      await store.add(
-        BreakEntry(
-          at: since.add(const Duration(hours: 2)),
-          action: BreakAction.done,
-        ),
-      );
-      await store.add(
-        BreakEntry(
-          at: since.add(const Duration(hours: 3)),
-          action: BreakAction.snoozed,
-        ),
-      );
-      expect(await store.doneCountSince(since), 2);
-    },
-  );
+  test('skipped entries are stored and read back', () async {
+    final store = await openMemory();
+    await store.add(
+      BreakEntry(at: DateTime(2026, 11, 30, 10), action: BreakAction.skipped),
+    );
+    expect((await store.recent()).single.action, BreakAction.skipped);
+  });
+
+  test('action names stay stable for rows already on disk', () {
+    expect(BreakAction.values.map((a) => a.name), [
+      'done',
+      'snoozed',
+      'skipped',
+    ]);
+  });
+
+  test('countSince counts only the given action', () async {
+    final store = await openMemory();
+    final since = DateTime(2026, 11, 30);
+    for (final action in [
+      BreakAction.skipped,
+      BreakAction.done,
+      BreakAction.skipped,
+    ]) {
+      await store.add(BreakEntry(at: since, action: action));
+    }
+    expect(await store.countSince(BreakAction.skipped, since), 2);
+    expect(await store.countSince(BreakAction.done, since), 1);
+    expect(await store.countSince(BreakAction.snoozed, since), 0);
+  });
+
+  test('countSince counts only done entries at or after the time', () async {
+    final store = await openMemory();
+    final since = DateTime(2026, 11, 30);
+    await store.add(
+      BreakEntry(
+        at: since.subtract(const Duration(minutes: 1)),
+        action: BreakAction.done,
+      ),
+    );
+    await store.add(BreakEntry(at: since, action: BreakAction.done));
+    await store.add(
+      BreakEntry(
+        at: since.add(const Duration(hours: 2)),
+        action: BreakAction.done,
+      ),
+    );
+    await store.add(
+      BreakEntry(
+        at: since.add(const Duration(hours: 3)),
+        action: BreakAction.snoozed,
+      ),
+    );
+    expect(await store.countSince(BreakAction.done, since), 2);
+  });
 
   test('open with no path uses history.db in the databases folder', () async {
     await databaseFactory.setDatabasesPath(tempDir.path);

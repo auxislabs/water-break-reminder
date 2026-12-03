@@ -42,23 +42,38 @@ class HistoryPage extends StatelessWidget {
             _dayLabel(day),
             style: Theme.of(context).textTheme.titleMedium,
           ),
-          trailing: Text(
-            '${list.where((e) => e.action == BreakAction.done).length} done',
-          ),
+          trailing: Text(_summary(list)),
         ),
         for (final e in list)
           ListTile(
             dense: true,
-            leading: Icon(
-              e.action == BreakAction.done ? Icons.water_drop : Icons.snooze,
-            ),
-            title: Text(e.action == BreakAction.done ? 'Done' : 'Snoozed'),
+            leading: Icon(_icons[e.action]),
+            title: Text(_labels[e.action]!),
             trailing: Text(TimeOfDay.fromDateTime(e.at).format(context)),
           ),
         const Divider(),
       ],
     ];
   }
+
+  static const _icons = {
+    BreakAction.done: Icons.water_drop,
+    BreakAction.snoozed: Icons.snooze,
+    BreakAction.skipped: Icons.skip_next,
+  };
+
+  static const _labels = {
+    BreakAction.done: 'Hydrated',
+    BreakAction.snoozed: 'Snoozed',
+    BreakAction.skipped: 'Skipped',
+  };
+
+  /// e.g. "4 hydrated · 1 snoozed · 2 skipped", leaving out zero counts.
+  static String _summary(List<BreakEntry> list) => [
+    for (final action in BreakAction.values)
+      if (list.where((e) => e.action == action).length case final n when n > 0)
+        '$n ${_labels[action]!.toLowerCase()}',
+  ].join(' · ');
 
   static String _dayLabel(DateTime day) {
     final today = DateTime.now();

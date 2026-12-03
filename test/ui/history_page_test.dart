@@ -33,7 +33,7 @@ void main() {
     await h.tearDown(tester);
   });
 
-  testWidgets('today\'s entries are under "Today" with a done count', (
+  testWidgets('today\'s entries are under "Today" with a summary', (
     tester,
   ) async {
     final today = DateTime.now();
@@ -50,14 +50,20 @@ void main() {
         at: DateTime(today.year, today.month, today.day, 0, 30),
         action: BreakAction.done,
       ),
+      BreakEntry(
+        at: DateTime(today.year, today.month, today.day, 0, 40),
+        action: BreakAction.skipped,
+      ),
     ]);
     await tester.pump();
     expect(find.text('Today'), findsOneWidget);
-    expect(find.text('2 done'), findsOneWidget);
-    expect(find.text('Done'), findsNWidgets(2));
+    expect(find.text('2 hydrated · 1 snoozed · 1 skipped'), findsOneWidget);
+    expect(find.text('Hydrated'), findsNWidgets(2));
     expect(find.text('Snoozed'), findsOneWidget);
+    expect(find.text('Skipped'), findsOneWidget);
     expect(find.byIcon(Icons.water_drop), findsNWidgets(2));
     expect(find.byIcon(Icons.snooze), findsOneWidget);
+    expect(find.byIcon(Icons.skip_next), findsOneWidget);
     expect(find.text('12:10 AM'), findsOneWidget);
     await h.tearDown(tester);
   });
@@ -73,8 +79,8 @@ void main() {
     await tester.pump();
     expect(find.text('7/3/2025'), findsOneWidget);
     expect(find.text('8/3/2025'), findsOneWidget);
-    expect(find.text('2 done'), findsOneWidget);
-    expect(find.text('0 done'), findsOneWidget);
+    expect(find.text('2 hydrated'), findsOneWidget);
+    expect(find.text('1 snoozed'), findsOneWidget);
     expect(find.text('Today'), findsNothing);
     await h.tearDown(tester);
   });

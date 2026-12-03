@@ -11,6 +11,7 @@ class NotificationService {
   static const _category = 'water_break';
   static const doneAction = 'done';
   static const snoozeAction = 'snooze';
+  static const skipAction = 'skip';
 
   final FlutterLocalNotificationsPlugin _plugin;
   final MacOSFlutterLocalNotificationsPlugin? _macOSOverride;
@@ -35,8 +36,9 @@ class NotificationService {
         DarwinNotificationCategory(
           _category,
           actions: [
-            DarwinNotificationAction.plain(doneAction, 'Done'),
+            DarwinNotificationAction.plain(doneAction, 'Hydrated'),
             DarwinNotificationAction.plain(snoozeAction, 'Snooze'),
+            DarwinNotificationAction.plain(skipAction, 'Skip'),
           ],
         ),
       ],

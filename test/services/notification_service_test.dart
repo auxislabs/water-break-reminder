@@ -105,16 +105,20 @@ void main() {
       expect(categories.single.identifier, 'water_break');
     });
 
-    test('category has Done and Snooze actions with the public ids', () async {
-      await service.init(onResponse: (_) {});
-      final actions =
-          plugin.initSettings!.macOS!.notificationCategories.single.actions;
-      expect(actions.map((a) => a.identifier), [
-        NotificationService.doneAction,
-        NotificationService.snoozeAction,
-      ]);
-      expect(actions.map((a) => a.title), ['Done', 'Snooze']);
-    });
+    test(
+      'category has Hydrated, Snooze and Skip actions with the public ids',
+      () async {
+        await service.init(onResponse: (_) {});
+        final actions =
+            plugin.initSettings!.macOS!.notificationCategories.single.actions;
+        expect(actions.map((a) => a.identifier), [
+          NotificationService.doneAction,
+          NotificationService.snoozeAction,
+          NotificationService.skipAction,
+        ]);
+        expect(actions.map((a) => a.title), ['Hydrated', 'Snooze', 'Skip']);
+      },
+    );
 
     test('does not ask for permission, so startup never waits on it', () async {
       await service.init(onResponse: (_) {});
@@ -196,6 +200,7 @@ void main() {
   test('action ids are stable', () {
     expect(NotificationService.doneAction, 'done');
     expect(NotificationService.snoozeAction, 'snooze');
+    expect(NotificationService.skipAction, 'skip');
   });
 
   test(

@@ -60,6 +60,7 @@ class ReminderServiceTest {
         assertEquals("start", ReminderService.ACTION_START)
         assertEquals("done", ReminderService.ACTION_DONE)
         assertEquals("snooze", ReminderService.ACTION_SNOOZE)
+        assertEquals("skip", ReminderService.ACTION_SKIP)
     }
 
     @Test
@@ -101,6 +102,9 @@ class ReminderServiceTest {
 
     @Test
     fun snoozeWithoutARunningReminderJustFinishes() = assertFinishedFor(ReminderService.ACTION_SNOOZE)
+
+    @Test
+    fun skipWithoutARunningReminderJustFinishes() = assertFinishedFor(ReminderService.ACTION_SKIP)
 
     @Test
     fun finishCancelsTheReminderNotification() {

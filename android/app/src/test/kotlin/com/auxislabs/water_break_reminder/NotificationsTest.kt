@@ -110,9 +110,9 @@ class NotificationsTest {
     }
 
     @Test
-    fun reminderHasSnoozeThenDoneActionsThatReachTheService() {
+    fun reminderHasSnoozeHydratedAndSkipActionsThatReachTheService() {
         val actions = reminder().actions
-        assertEquals(listOf("Snooze 10 min", "Done"), actions.map { it.title.toString() })
+        assertEquals(listOf("Snooze 10 min", "Hydrated", "Skip"), actions.map { it.title.toString() })
 
         val snooze = shadowOf(actions[0].actionIntent)
         assertTrue(snooze.isServiceIntent)
@@ -122,5 +122,9 @@ class NotificationsTest {
         val done = shadowOf(actions[1].actionIntent)
         assertTrue(done.isServiceIntent)
         assertEquals(ReminderService.ACTION_DONE, done.savedIntent.action)
+
+        val skip = shadowOf(actions[2].actionIntent)
+        assertTrue(skip.isServiceIntent)
+        assertEquals(ReminderService.ACTION_SKIP, skip.savedIntent.action)
     }
 }
