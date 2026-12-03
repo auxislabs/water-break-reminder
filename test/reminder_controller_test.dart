@@ -701,11 +701,41 @@ void main() {
   group('welcome', () {
     test('desktop shows it until it is marked seen', () async {
       final h = Harness(ControllerMode.desktop);
+      h.notifications.permissionAnswer = null;
       final c = await h.start();
       expect(c.shouldShowWelcome, isTrue);
       await c.markWelcomeSeen();
       expect(c.shouldShowWelcome, isFalse);
       expect(h.store.loadWelcomeSeen(), isTrue);
+      h.dispose();
+    });
+
+    test('allowing notifications finishes setup', () async {
+      final h = Harness(ControllerMode.desktop);
+      h.notifications.permissionAnswer = null;
+      final c = await h.start();
+      expect(c.shouldShowWelcome, isTrue);
+      h.notifications.answer(true);
+      await h.settle();
+      expect(c.shouldShowWelcome, isFalse);
+      h.dispose();
+    });
+
+    test('declining notifications does not finish setup', () async {
+      final h = Harness(ControllerMode.desktop);
+      h.notifications.permissionAnswer = false;
+      final c = await h.start();
+      expect(c.shouldShowWelcome, isTrue);
+      h.dispose();
+    });
+
+    test('turning notifications on later finishes setup', () async {
+      final h = Harness(ControllerMode.desktop);
+      h.notifications.permissionAnswer = false;
+      h.notifications.permitted = true;
+      final c = await h.start();
+      await c.refreshNotificationPermission();
+      expect(c.shouldShowWelcome, isFalse);
       h.dispose();
     });
 

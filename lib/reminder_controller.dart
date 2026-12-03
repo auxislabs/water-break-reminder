@@ -68,6 +68,8 @@ class ReminderController extends ChangeNotifier {
   /// Null until the macOS prompt is answered, and always null on Android.
   bool? get notificationsAllowed => _notificationsAllowed;
 
+  /// True until setup is finished: Get started pressed or notifications
+  /// allowed.
   bool get shouldShowWelcome =>
       mode == ControllerMode.desktop && !_settingsStore.loadWelcomeSeen();
 
@@ -227,8 +229,13 @@ class ReminderController extends ChangeNotifier {
     if (notifications == null) return;
     final allowed = await notifications.requestPermission();
     if (_disposed) return;
+    await _setNotificationsAllowed(allowed);
+  }
+
+  Future<void> _setNotificationsAllowed(bool allowed) async {
     _notificationsAllowed = allowed;
     notifyListeners();
+    if (allowed) await markWelcomeSeen();
   }
 
   /// Picks up a change made in System Settings. Skipped while the first
@@ -238,8 +245,7 @@ class ReminderController extends ChangeNotifier {
     if (notifications == null || _notificationsAllowed == null) return;
     final allowed = await notifications.isPermitted();
     if (_disposed) return;
-    _notificationsAllowed = allowed;
-    notifyListeners();
+    await _setNotificationsAllowed(allowed);
   }
 
   void _onNotificationResponse(String? actionId) {

@@ -109,13 +109,31 @@ class FakeChime implements ChimeService {
 
 class FakeMac implements MacBridge {
   void Function()? showWelcome;
+  void Function()? reopened;
   int notificationSettingsOpened = 0;
+  bool dock = true;
+  final dockChanges = <bool>[];
 
   @override
-  void setShowWelcomeHandler(void Function() onShow) => showWelcome = onShow;
+  void setHandlers({
+    required void Function() onShowWelcome,
+    required void Function() onReopened,
+  }) {
+    showWelcome = onShowWelcome;
+    reopened = onReopened;
+  }
 
   @override
   Future<void> openNotificationSettings() async => notificationSettingsOpened++;
+
+  @override
+  Future<bool> showInDock() async => dock;
+
+  @override
+  Future<void> setShowInDock(bool show) async {
+    dock = show;
+    dockChanges.add(show);
+  }
 }
 
 class FakeAndroid implements AndroidBridge {

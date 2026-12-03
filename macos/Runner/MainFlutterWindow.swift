@@ -7,7 +7,24 @@ class MainFlutterWindow: NSWindow {
   private(set) var statusItem: NSStatusItem?
   private(set) var macChannel: FlutterMethodChannel?
   var openURL: (URL) -> Void = { NSWorkspace.shared.open($0) }
+  var defaults: UserDefaults = .standard
   private var activity: NSObjectProtocol?
+
+  static let showInDockKey = "showInDock"
+
+  /// Read natively at launch, before Dart runs, so the Dock icon appears
+  /// (or not) straight away. Info.plist's LSUIElement keeps it hidden until then.
+  var showInDock: Bool {
+    get { defaults.object(forKey: Self.showInDockKey) as? Bool ?? true }
+    set {
+      defaults.set(newValue, forKey: Self.showInDockKey)
+      applyDockPolicy()
+    }
+  }
+
+  func applyDockPolicy() {
+    NSApp.setActivationPolicy(showInDock ? .regular : .accessory)
+  }
 
   static let showWindowNotification = Notification.Name("com.auxislabs.waterBreakReminder.showWindow")
 
@@ -35,7 +52,7 @@ class MainFlutterWindow: NSWindow {
     }
     DistributedNotificationCenter.default().addObserver(
       forName: Self.showWindowNotification, object: nil, queue: .main
-    ) { [weak self] _ in self?.showMainWindow() }
+    ) { [weak self] _ in self?.handleReopen() }
 
     let flutterViewController = FlutterViewController()
     self.contentViewController = flutterViewController
@@ -63,6 +80,7 @@ class MainFlutterWindow: NSWindow {
     self.macChannel = macChannel
 
     setUpStatusItem()
+    applyDockPolicy()
     if #available(macOS 13.0, *) {
       Self.registerLoginItemOnce(
         bundlePath: Bundle.main.bundlePath, defaults: .standard,
@@ -91,6 +109,13 @@ class MainFlutterWindow: NSWindow {
     makeKeyAndOrderFront(nil)
   }
 
+  /// Opened again from the Dock, Spotlight or Applications. Dart shows the
+  /// instructions if setup isn't finished.
+  func handleReopen() {
+    showMainWindow()
+    macChannel?.invokeMethod("reopened", arguments: nil)
+  }
+
   func handleOverlayCall(_ call: FlutterMethodCall, result: FlutterResult) {
     switch call.method {
     case "show":
@@ -112,6 +137,17 @@ class MainFlutterWindow: NSWindow {
     switch call.method {
     case "openNotificationSettings":
       openURL(Self.notificationSettingsURL(bundleIdentifier: Bundle.main.bundleIdentifier ?? ""))
+      result(nil)
+    case "getShowInDock":
+      result(showInDock)
+    case "setShowInDock":
+      guard let show = call.arguments as? Bool else {
+        result(FlutterError(code: "bad_args", message: "Expected a Bool", details: nil))
+        return
+      }
+      showInDock = show
+      // Switching to accessory deactivates the app; keep the window up.
+      DispatchQueue.main.async { [weak self] in self?.showMainWindow() }
       result(nil)
     default:
       result(FlutterMethodNotImplemented)

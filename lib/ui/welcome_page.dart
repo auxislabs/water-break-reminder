@@ -15,11 +15,29 @@ class WelcomePage extends StatefulWidget {
 }
 
 class _WelcomePageState extends State<WelcomePage> with WidgetsBindingObserver {
+  bool? _showInDock;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    widget.controller.markWelcomeSeen();
+    _loadDock();
+  }
+
+  Future<void> _loadDock() async {
+    final show = await widget.controller.mac?.showInDock();
+    if (mounted) setState(() => _showInDock = show);
+  }
+
+  Future<void> _toggleDock() async {
+    final show = !_showInDock!;
+    await widget.controller.mac!.setShowInDock(show);
+    if (mounted) setState(() => _showInDock = show);
+  }
+
+  Future<void> _getStarted() async {
+    await widget.controller.markWelcomeSeen();
+    if (mounted) Navigator.pop(context);
   }
 
   @override
@@ -88,6 +106,8 @@ class _WelcomePageState extends State<WelcomePage> with WidgetsBindingObserver {
                     '${s.snoozeMinutes} minutes.',
               ),
               _notificationStep(theme, c.notificationsAllowed),
+              if (c.notificationsAllowed == true && _showInDock != null)
+                _dockStep(_showInDock!),
             ],
           ),
           bottomNavigationBar: SafeArea(
@@ -96,7 +116,7 @@ class _WelcomePageState extends State<WelcomePage> with WidgetsBindingObserver {
               child: Center(
                 heightFactor: 1,
                 child: FilledButton(
-                  onPressed: () => Navigator.pop(context),
+                  onPressed: _getStarted,
                   child: const Text('Get started'),
                 ),
               ),
@@ -134,6 +154,25 @@ class _WelcomePageState extends State<WelcomePage> with WidgetsBindingObserver {
         ),
       ),
     };
+  }
+
+  Widget _dockStep(bool showInDock) {
+    const openHint =
+        'open Water Break from the water drop in the menu bar, or search '
+        'for it in Spotlight (Cmd+Space).';
+    return _Step(
+      icon: Icons.dock,
+      title: showInDock
+          ? 'Prefer it only in the menu bar?'
+          : 'Hidden from the Dock',
+      body: showInDock
+          ? 'Hide the Dock icon. You can still $openHint'
+          : 'To open it, $openHint',
+      action: TextButton(
+        onPressed: _toggleDock,
+        child: Text(showInDock ? 'Hide from Dock' : 'Show in Dock'),
+      ),
+    );
   }
 
   static String _activeHours(BuildContext context, ReminderSettings s) {

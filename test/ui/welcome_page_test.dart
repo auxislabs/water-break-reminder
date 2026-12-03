@@ -6,6 +6,13 @@ import 'package:water_break_reminder/ui/welcome_page.dart';
 import 'ui_harness.dart';
 
 void main() {
+  /// Tall enough that the list builds every step.
+  void tallView(WidgetTester tester) {
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+  }
+
   Future<UiHarness> pumpWelcome(
     WidgetTester tester, {
     ReminderSettings? settings,
@@ -16,6 +23,7 @@ void main() {
     await tester.runAsync(
       () => h.create(settings: settings, welcomeSeen: false),
     );
+    tallView(tester);
     await tester.pumpWidget(wrap(WelcomePage(controller: h.controller)));
     await tester.pump();
     return h;
@@ -42,10 +50,73 @@ void main() {
     await h.tearDown(tester);
   });
 
-  testWidgets('opening it marks the welcome as seen', (tester) async {
-    final h = await pumpWelcome(tester);
-    expect(h.store.loadWelcomeSeen(), isTrue);
+  testWidgets('opening it alone does not finish setup', (tester) async {
+    final h = await pumpWelcome(tester, permissionAnswer: null);
+    expect(h.store.loadWelcomeSeen(), isFalse);
     await h.tearDown(tester);
+  });
+
+  group('Dock step', () {
+    testWidgets('hidden until notifications are allowed', (tester) async {
+      for (final answer in [null, false]) {
+        final h = await pumpWelcome(tester, permissionAnswer: answer);
+        expect(find.text('Prefer it only in the menu bar?'), findsNothing);
+        expect(find.text('Hide from Dock'), findsNothing);
+        await h.tearDown(tester);
+      }
+    });
+
+    testWidgets('appears once the prompt is allowed', (tester) async {
+      final h = await pumpWelcome(tester, permissionAnswer: null);
+      await tester.runAsync(() async => h.notifications.answer(true));
+      await tester.pump();
+      expect(find.text('Prefer it only in the menu bar?'), findsOneWidget);
+      await h.tearDown(tester);
+    });
+
+    testWidgets('explains the other ways in and hides the Dock icon', (
+      tester,
+    ) async {
+      final h = await pumpWelcome(tester);
+      expect(find.text('Prefer it only in the menu bar?'), findsOneWidget);
+      expect(
+        find.text(
+          'Hide the Dock icon. You can still open Water Break from the water '
+          'drop in the menu bar, or search for it in Spotlight (Cmd+Space).',
+        ),
+        findsOneWidget,
+      );
+      await tester.ensureVisible(find.text('Hide from Dock'));
+      await tester.pump();
+      await tester.tap(find.text('Hide from Dock'));
+      await tester.pump();
+      expect(h.mac.dockChanges, [false]);
+      expect(find.text('Hidden from the Dock'), findsOneWidget);
+      expect(
+        find.text(
+          'To open it, open Water Break from the water drop in the menu bar, '
+          'or search for it in Spotlight (Cmd+Space).',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Show in Dock'));
+      await tester.pump();
+      expect(h.mac.dockChanges, [false, true]);
+      expect(find.text('Hide from Dock'), findsOneWidget);
+      await h.tearDown(tester);
+    });
+
+    testWidgets('starts from the current Dock setting', (tester) async {
+      final h = UiHarness();
+      h.mac.dock = false;
+      await tester.runAsync(() => h.create(welcomeSeen: false));
+      tallView(tester);
+      await tester.pumpWidget(wrap(WelcomePage(controller: h.controller)));
+      await tester.pump();
+      expect(find.text('Hidden from the Dock'), findsOneWidget);
+      expect(find.text('Show in Dock'), findsOneWidget);
+      await h.tearDown(tester);
+    });
   });
 
   group('schedule step', () {
@@ -179,6 +250,7 @@ void main() {
 
   testWidgets('Get started closes it', (tester) async {
     final h = UiHarness();
+    h.notifications.permissionAnswer = null;
     await tester.runAsync(() => h.create(welcomeSeen: false));
     await tester.pumpWidget(
       wrap(
@@ -197,10 +269,12 @@ void main() {
     );
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
+    expect(h.store.loadWelcomeSeen(), isFalse);
     await tester.tap(find.text('Get started'));
     await tester.pumpAndSettle();
     expect(find.byType(WelcomePage), findsNothing);
     expect(find.text('open'), findsOneWidget);
+    expect(h.store.loadWelcomeSeen(), isTrue, reason: 'setup finished');
     await h.tearDown(tester);
   });
 }

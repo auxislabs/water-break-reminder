@@ -186,6 +186,7 @@ void main() {
       ControllerMode mode = ControllerMode.desktop,
     }) async {
       final h = UiHarness(mode: mode);
+      h.notifications.permissionAnswer = null;
       await tester.runAsync(() => h.create(welcomeSeen: false));
       await tester.pumpWidget(wrap(HomePage(controller: h.controller)));
       await tester.pumpAndSettle();
@@ -238,6 +239,32 @@ void main() {
       h.mac.showWelcome!();
       await tester.pumpAndSettle();
       expect(find.byType(WelcomePage), findsOneWidget, reason: 'reopens');
+      await h.tearDown(tester);
+    });
+
+    testWidgets('a Dock click before setup is finished shows it again', (
+      tester,
+    ) async {
+      final h = await pumpFirstLaunch(tester);
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+      expect(find.byType(WelcomePage), findsNothing);
+      h.mac.reopened!();
+      await tester.pumpAndSettle();
+      expect(find.byType(WelcomePage), findsOneWidget);
+      await h.tearDown(tester);
+    });
+
+    testWidgets('a Dock click after Get started opens the home screen', (
+      tester,
+    ) async {
+      final h = await pumpFirstLaunch(tester);
+      await tester.tap(find.text('Get started'));
+      await tester.pumpAndSettle();
+      h.mac.reopened!();
+      await tester.pumpAndSettle();
+      expect(find.byType(WelcomePage), findsNothing);
+      expect(find.text('I just had water'), findsOneWidget);
       await h.tearDown(tester);
     });
 

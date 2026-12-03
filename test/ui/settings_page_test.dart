@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:water_break_reminder/models/reminder_settings.dart';
+import 'package:water_break_reminder/reminder_controller.dart';
 import 'package:water_break_reminder/ui/settings_page.dart';
 
 import 'ui_harness.dart';
@@ -219,6 +220,49 @@ void main() {
       TargetPlatform.macOS,
     }),
   );
+
+  group('Show in Dock', () {
+    testWidgets('reflects the current setting and saves changes', (
+      tester,
+    ) async {
+      final h = await pumpSettings(tester);
+      await tester.pump();
+      final tile = find.widgetWithText(SwitchListTile, 'Show in Dock');
+      expect(tester.widget<SwitchListTile>(tile).value, isTrue);
+      expect(
+        find.text('When off, open Water Break from the menu bar or Spotlight.'),
+        findsOneWidget,
+      );
+      await tester.tap(tile);
+      await tester.pump();
+      expect(h.mac.dockChanges, [false]);
+      expect(tester.widget<SwitchListTile>(tile).value, isFalse);
+      await h.tearDown(tester);
+    });
+
+    testWidgets('starts off when the Dock icon is hidden', (tester) async {
+      final h = UiHarness();
+      h.mac.dock = false;
+      await tester.runAsync(() => h.create(settings: base));
+      tester.view.physicalSize = const Size(800, 2000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(wrap(SettingsPage(controller: h.controller)));
+      await tester.pump();
+      final tile = find.widgetWithText(SwitchListTile, 'Show in Dock');
+      expect(tester.widget<SwitchListTile>(tile).value, isFalse);
+      await h.tearDown(tester);
+    });
+
+    testWidgets('not offered on Android', (tester) async {
+      final h = UiHarness(mode: ControllerMode.androidUi);
+      await tester.runAsync(() => h.create(settings: base));
+      await tester.pumpWidget(wrap(SettingsPage(controller: h.controller)));
+      await tester.pump();
+      expect(find.text('Show in Dock'), findsNothing);
+      await h.tearDown(tester);
+    });
+  });
 
   testWidgets(
     'the volume slider is hidden on Android',

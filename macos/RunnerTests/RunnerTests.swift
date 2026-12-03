@@ -456,6 +456,63 @@ final class MainFlutterWindowTests: XCTestCase {
       "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=com.auxislabs.waterBreakReminder")
   }
 
+  // Dock
+
+  /// Swaps in throwaway defaults so tests never change the installed app's
+  /// setting, and restores the Dock policy afterwards.
+  private func isolateDock() {
+    let originalDefaults = window.defaults
+    let originalPolicy = NSApp.activationPolicy()
+    window.defaults = freshDefaults()
+    addTeardownBlock { [window] in
+      window.defaults = originalDefaults
+      NSApp.setActivationPolicy(originalPolicy)
+    }
+  }
+
+  func testShowsInTheDockByDefault() {
+    isolateDock()
+    XCTAssertTrue(window.showInDock)
+    window.applyDockPolicy()
+    XCTAssertEqual(NSApp.activationPolicy(), .regular)
+  }
+
+  func testHidingFromTheDockIsSavedAndApplied() {
+    isolateDock()
+    window.showInDock = false
+    XCTAssertEqual(window.defaults.object(forKey: MainFlutterWindow.showInDockKey) as? Bool, false)
+    XCTAssertEqual(NSApp.activationPolicy(), .accessory)
+    window.showInDock = true
+    XCTAssertEqual(NSApp.activationPolicy(), .regular)
+  }
+
+  func testDockSettingOverTheChannel() {
+    isolateDock()
+    XCTAssertEqual(macCall("getShowInDock") as? Bool, true)
+    var reply: Any? = "no reply"
+    window.handleMacCall(FlutterMethodCall(methodName: "setShowInDock", arguments: false)) { reply = $0 }
+    XCTAssertNil(reply)
+    XCTAssertEqual(macCall("getShowInDock") as? Bool, false)
+    XCTAssertEqual(NSApp.activationPolicy(), .accessory)
+
+    let shown = expectation(for: NSPredicate { _, _ in self.window.isVisible }, evaluatedWith: nil)
+    wait(for: [shown], timeout: 5)
+  }
+
+  func testSetShowInDockWithoutABoolIsAnError() {
+    isolateDock()
+    var reply: Any?
+    window.handleMacCall(FlutterMethodCall(methodName: "setShowInDock", arguments: "yes")) { reply = $0 }
+    XCTAssertEqual((reply as? FlutterError)?.code, "bad_args")
+    XCTAssertTrue(window.showInDock, "unchanged")
+  }
+
+  func testReopenShowsTheWindow() {
+    window.orderOut(nil)
+    window.handleReopen()
+    XCTAssertTrue(window.isVisible)
+  }
+
   func testUnknownMacCallIsNotImplemented() {
     XCTAssertTrue((macCall("bogus") as AnyObject) === (FlutterMethodNotImplemented as AnyObject))
   }

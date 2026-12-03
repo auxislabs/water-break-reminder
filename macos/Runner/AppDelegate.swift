@@ -8,7 +8,7 @@ class AppDelegate: FlutterAppDelegate {
   }
 
   override func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-    (mainFlutterWindow as? MainFlutterWindow)?.showMainWindow()
+    (mainFlutterWindow as? MainFlutterWindow)?.handleReopen()
     return true
   }
 

@@ -8,12 +8,14 @@ void main() {
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   late List<MethodCall> calls;
+  Object? reply;
 
   setUp(() {
     calls = [];
+    reply = null;
     messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call);
-      return null;
+      return reply;
     });
   });
 
@@ -31,17 +33,51 @@ void main() {
     expect(calls.single.arguments, isNull);
   });
 
-  test('showWelcome from the menu calls the handler', () async {
-    var shown = 0;
-    MacBridge().setShowWelcomeHandler(() => shown++);
-    await fromNative('showWelcome');
-    expect(shown, 1);
+  group('Dock', () {
+    test('showInDock reads the native setting', () async {
+      reply = false;
+      expect(await MacBridge().showInDock(), isFalse);
+      reply = true;
+      expect(await MacBridge().showInDock(), isTrue);
+      expect(calls.map((c) => c.method), ['getShowInDock', 'getShowInDock']);
+    });
+
+    test('showInDock defaults to shown when native gives nothing', () async {
+      expect(await MacBridge().showInDock(), isTrue);
+    });
+
+    test('setShowInDock sends the new value', () async {
+      await MacBridge().setShowInDock(false);
+      expect(calls.single.method, 'setShowInDock');
+      expect(calls.single.arguments, false);
+    });
   });
 
-  test('other native calls are ignored', () async {
-    var shown = 0;
-    MacBridge().setShowWelcomeHandler(() => shown++);
-    await fromNative('somethingElse');
-    expect(shown, 0);
+  group('calls from native', () {
+    late int welcomes;
+    late int reopens;
+    setUp(() {
+      welcomes = 0;
+      reopens = 0;
+      MacBridge().setHandlers(
+        onShowWelcome: () => welcomes++,
+        onReopened: () => reopens++,
+      );
+    });
+
+    test('showWelcome from the menu calls its handler', () async {
+      await fromNative('showWelcome');
+      expect((welcomes, reopens), (1, 0));
+    });
+
+    test('reopened from the Dock calls its handler', () async {
+      await fromNative('reopened');
+      expect((welcomes, reopens), (0, 1));
+    });
+
+    test('other calls are ignored', () async {
+      await fromNative('somethingElse');
+      expect((welcomes, reopens), (0, 0));
+    });
   });
 }

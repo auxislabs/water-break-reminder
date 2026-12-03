@@ -44,6 +44,10 @@ void main() {
         return null;
       },
     );
+    messenger.setMockMethodCallHandler(
+      const MethodChannel('water_break/macos'),
+      (call) async => call.method == 'getShowInDock' ? true : null,
+    );
     for (final name in [
       'xyz.luan/audioplayers.global',
       'xyz.luan/audioplayers',

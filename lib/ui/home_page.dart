@@ -32,7 +32,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     );
     WidgetsBinding.instance.addObserver(this);
     _checkSetup();
-    widget.controller.mac?.setShowWelcomeHandler(_openWelcome);
+    widget.controller.mac?.setHandlers(
+      onShowWelcome: _openWelcome,
+      onReopened: () {
+        if (widget.controller.shouldShowWelcome) _openWelcome();
+      },
+    );
     if (widget.controller.shouldShowWelcome) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _openWelcome());
     }

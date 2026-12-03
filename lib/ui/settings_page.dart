@@ -19,6 +19,23 @@ class _SettingsPageState extends State<SettingsPage> {
   static const _dayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
   late ReminderSettings _s = widget.controller.settings;
+  bool? _showInDock;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDock();
+  }
+
+  Future<void> _loadDock() async {
+    final show = await widget.controller.mac?.showInDock();
+    if (mounted) setState(() => _showInDock = show);
+  }
+
+  Future<void> _setDock(bool show) async {
+    setState(() => _showInDock = show);
+    await widget.controller.mac!.setShowInDock(show);
+  }
 
   void _update(ReminderSettings s) {
     setState(() => _s = s);
@@ -114,6 +131,17 @@ class _SettingsPageState extends State<SettingsPage> {
                 onChangeEnd: (v) => _update(_s.copyWith(soundVolume: v)),
               ),
             ),
+          if (_showInDock != null) ...[
+            const Divider(),
+            SwitchListTile(
+              title: const Text('Show in Dock'),
+              subtitle: const Text(
+                'When off, open Water Break from the menu bar or Spotlight.',
+              ),
+              value: _showInDock!,
+              onChanged: _setDock,
+            ),
+          ],
         ],
       ),
     );

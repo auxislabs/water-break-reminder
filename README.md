@@ -6,6 +6,10 @@ Hourly reminder to take a break and drink water, for macOS and Android. It lives
 
 Download the latest `.dmg` from [Releases](https://github.com/auxislabs/water-break-reminder/releases) and follow the steps in the release notes.
 
+## Finding the app
+
+Water Break shows in the Dock and in the menu bar (the water drop). Closing the window keeps it running. If you hide the Dock icon (Settings → Show in Dock), open it from the water drop in the menu bar, or search for **Water Break** in Spotlight (Cmd+Space). If the water drop is hidden behind the MacBook notch, Spotlight always works.
+
 ## Reporting a crash
 
 1. Make the app crash once more, so the logs are fresh.
